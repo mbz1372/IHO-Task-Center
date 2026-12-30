@@ -39,7 +39,7 @@ type Board = {
   name: string;
   manager: boolean;
   viewer: boolean;
-  email: string;
+  emails: string[];
 };
 const statuses = Object.keys(labels) as Status[];
 const date = (v: string) =>
@@ -405,11 +405,7 @@ export default function Page() {
                 <span>
                   <b data-state={t.status}>{labels[t.status]}</b>
                   {t.urgent && <em>فوری</em>}
-                  {t.delegated
-                    ? "از طرف مدیرعامل"
-                    : t.hotel
-                      ? "پیگیری هتل"
-                      : ""}
+                  {t.delegated ? "واگذارشده" : t.hotel ? "پیگیری هتل" : ""}
                   <ChevronLeft size={18} />
                 </span>
                 <strong>{t.title}</strong>
@@ -458,7 +454,7 @@ export default function Page() {
                 <header>
                   <h2>
                     {editing?.title ||
-                      (mode === "access" ? "دسترسی مدیرعامل" : "کار جدید")}
+                      (mode === "access" ? "مدیریت دسترسی" : "کار جدید")}
                   </h2>
                   <button
                     type="button"
@@ -473,34 +469,31 @@ export default function Page() {
                   <>
                     <p>
                       این حساب همهٔ کارها و گزارش‌های شما را می‌بیند و می‌تواند
-                      کار ثبت کند. تغییر ایمیل، دسترسی قبلی را می‌بندد.
+                      کار ثبت کند.
                     </p>
                     <label>
-                      ایمیل مدیرعامل
-                      <input
-                        type="email"
-                        name="email"
-                        dir="ltr"
-                        required
-                        defaultValue={board.email || ""}
-                      />
+                      افزودن ایمیل
+                      <input type="email" name="email" dir="ltr" required />
                     </label>
-                    {board.email && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          if (
-                            confirm(
-                              "دسترسی این حساب بسته شود؟ برای بازگرداندن، ایمیل را دوباره ثبت کنید.",
+                    {board.emails?.map((email) => (
+                      <section key={email}>
+                        <p dir="ltr">{email}</p>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "دسترسی این حساب بسته شود؟ برای بازگرداندن، ایمیل را دوباره ثبت کنید.",
+                              )
                             )
-                          )
-                            void save("revoke", {});
-                        }}
-                      >
-                        قطع دسترسی
-                      </button>
-                    )}
+                              void save("revoke", { email });
+                          }}
+                        >
+                          قطع دسترسی
+                        </button>
+                      </section>
+                    ))}
                   </>
                 ) : editing ? (
                   <>

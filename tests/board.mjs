@@ -22,7 +22,20 @@ async function call(action, item = {}) {
 const guest = () => db.exec("set app.email='guest@test.com'"),
   owner = () => db.exec("set app.email='owner@test.com'");
 await call("share", { email: "guest@test.com" });
-await guest();
+await db.exec(fs.readFileSync("database/TASK-BOARD-V2.sql", "utf8"));
+await db.exec(
+  "insert into auth.users values(gen_random_uuid(),'second@test.com',now())",
+);
+await call("share", { email: "second@test.com" });
+assert.equal((await call("list")).emails.length, 2);
+await db.exec("set app.email='second@test.com'");
+assert((await call("list")).viewer);
+assert.deepEqual((await call("list")).emails, []);
+await assert.rejects(
+  call("revoke", { email: "guest@test.com" }),
+  /access denied/,
+);
+
 await call("add", { title: "کاری" });
 let task = (await call("list")).items[0];
 assert(task.delegated);
@@ -33,7 +46,13 @@ await assert.rejects(call("edit", { ...task, note: "bad" }), /stale/);
 await guest();
 assert.equal((await call("list")).items[0].status, "done");
 await owner();
-await call("revoke");
+await call("revoke", { email: "second@test.com" });
+await db.exec("set app.email='second@test.com'");
+await assert.rejects(call("list"), /access denied/);
+await guest();
+assert.equal((await call("list")).items[0].note, "ok");
+await owner();
+await call("revoke", { email: "guest@test.com" });
 await guest();
 await assert.rejects(call("list"), /access denied/);
 console.log("PASS");
