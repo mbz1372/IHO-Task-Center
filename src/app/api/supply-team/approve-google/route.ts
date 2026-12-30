@@ -25,7 +25,7 @@ export async function POST(req:NextRequest){
   for(let page=1;page<=30;page++){
    const {data,error}=await admin.auth.admin.listUsers({page,perPage:1000});
    if(error)return NextResponse.json({error:'خواندن کاربران احراز هویت ناموفق بود.'},{status:503});
-   match=data.users.find(x=>x.email?.toLowerCase()===email);
+   match=data.users.find((x: {email?:string})=>x.email?.toLowerCase()===email);
    if(match)break;
    if(data.users.length<1000)break;
   }

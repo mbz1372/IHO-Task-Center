@@ -1,0 +1,2 @@
+Run from the project root. For isolated database tests install @electric-sql/pglite locally with npm install --no-save --package-lock=false @electric-sql/pglite and run node tests/board.mjs.
+For browser tests build with NEXT_PUBLIC_SUPABASE_URL=https://test.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=testing npm run build and run npm start on port 3000. Use python tests/mobile.py with Playwright and /usr/bin/chromium. The browser test mocks the RPC and uses a dummy session.

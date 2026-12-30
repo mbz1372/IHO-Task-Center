@@ -1,0 +1,283 @@
+.tb {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font: 15px/1.85 var(--font-ui);
+  min-height: 100dvh;
+  padding: 0 14px 60px;
+  overflow-wrap: anywhere;
+  --line: 1px solid var(--color-border);
+  --paper: var(--color-surface);
+}
+.tb * {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+.tb-wrap {
+  max-width: 780px;
+  margin: auto;
+}
+.tb
+  :is(
+    header,
+    header div,
+    header strong,
+    button,
+    span,
+    nav,
+    .tb-summary,
+    .tb-search
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tb header,
+.tb-summary,
+.tb-progress {
+  justify-content: space-between;
+}
+.tb header {
+  padding: 16px 0;
+}
+.tb header strong {
+  font-size: 19px;
+}
+.tb header svg,
+.tb-login > svg {
+  color: var(--color-primary);
+}
+.tb button,
+.tb input,
+.tb select,
+.tb textarea {
+  font-size: 14px;
+  min-height: 44px;
+  background: var(--paper);
+  color: inherit;
+  border: var(--line);
+  border-radius: 13px;
+  padding: 8px 12px;
+  max-width: 100%;
+  margin: 0;
+  box-shadow: none;
+}
+.tb button {
+  cursor: pointer;
+  justify-content: center;
+  font-weight: 600;
+}
+.tb button:hover {
+  border-color: var(--color-primary);
+}
+.tb button.primary,
+.tb button[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: white;
+  border-color: transparent;
+}
+.tb .primary {
+  padding-inline: 19px;
+  font-weight: 750;
+}
+.tb h1,
+.tb h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.6;
+  color: inherit;
+}
+.tb h2 {
+  font-size: 18px;
+}
+.tb-summary,
+.tb-login,
+.tb-empty,
+.tb button.tb-card,
+.tb dialog {
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 21px;
+  padding: 20px;
+  box-shadow: var(--shadow-surface);
+  color: inherit;
+}
+.tb-summary {
+  flex-wrap: wrap;
+  background: linear-gradient(115deg, #103985, #1953b9);
+  color: white;
+  border: 0;
+}
+.tb-summary button.primary {
+  background: white;
+  color: #1749a8;
+}
+.tb-progress,
+.tb progress {
+  width: 100%;
+  font-size: 13px;
+}
+.tb-progress {
+  margin-top: 14px;
+}
+.tb progress {
+  height: 7px;
+  appearance: none;
+  border: none;
+}
+.tb progress,
+.tb progress::-webkit-progress-bar {
+  background: #ffffff33;
+  border-radius: 20px;
+}
+.tb progress::-webkit-progress-value {
+  background: #6ce3c2;
+  border-radius: 20px;
+}
+.tb-search {
+  margin: 20px 0 12px;
+  background: var(--paper);
+  border: var(--line);
+  border-radius: 14px;
+  padding: 2px 12px 2px 3px;
+}
+.tb .tb-search :is(input, button) {
+  border: 0;
+  padding: 6px;
+}
+.tb nav {
+  position: static;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  background: none;
+  width: auto;
+  height: auto;
+  padding: 0;
+  box-shadow: none;
+}
+.tb nav button {
+  border-radius: 30px;
+  font-size: 13px;
+  padding: 6px 11px;
+}
+.tb button.tb-card {
+  display: grid;
+  grid-template-columns: 100%;
+  text-align: right;
+  width: 100%;
+  margin: 12px 0;
+  font-weight: 400;
+  gap: 8px;
+}
+.tb-card > span {
+  font-size: 12px;
+  flex-wrap: wrap;
+  color: var(--color-muted-foreground);
+}
+.tb-card > span > svg {
+  margin-inline-start: auto;
+}
+.tb-card span:last-child {
+  justify-content: space-between;
+}
+.tb-card strong {
+  font-size: 17px;
+}
+.tb-card .tb-note,
+.tb p {
+  white-space: pre-wrap;
+  font-size: 15px;
+  color: inherit;
+  margin: 0 0 8px;
+}
+.tb [data-state] {
+  background: #e8efff;
+  color: #184ba4;
+  padding: 3px 11px;
+  border-radius: 9px;
+  font-size: 13px;
+  justify-self: start;
+}
+.tb [data-state="done"] {
+  background: #dcf7ee;
+  color: #06694c;
+}
+.tb [data-state="waiting"] {
+  background: #fff2ca;
+  color: #794505;
+}
+.tb [data-state="blocked"] {
+  background: #ffe5e5;
+  color: #992626;
+}
+.tb [data-state="cancelled"],
+.tb [data-state="new"] {
+  background: #ebedf4;
+  color: #444e66;
+}
+.tb em,
+.tb .late,
+.tb [role="alert"] {
+  color: var(--color-error);
+  font-style: normal;
+}
+.tb dialog {
+  width: min(460px, 96%);
+  max-height: 90dvh;
+  margin: auto;
+  box-shadow: var(--shadow-floating);
+}
+.tb dialog::backdrop {
+  background: #07173288;
+}
+.tb form {
+  display: grid;
+  gap: 15px;
+  grid-template-columns: 100%;
+}
+.tb form header {
+  padding: 0;
+}
+.tb input:not([type="checkbox"]),
+.tb select,
+.tb textarea {
+  width: 100%;
+  min-width: 0;
+  font-size: 16px;
+  display: block;
+}
+.tb input[type="checkbox"] {
+  vertical-align: middle;
+  width: 20px;
+}
+.tb textarea {
+  min-height: 105px;
+}
+.tb-empty,
+.tb-login {
+  margin: 6vh auto;
+  max-width: 420px;
+  text-align: center;
+  padding: 28px 18px;
+}
+.tb-login form {
+  text-align: right;
+  margin-top: 22px;
+}
+.tb-empty button {
+  margin: 15px auto;
+}
+@media (max-width: 500px) {
+  .tb-summary,
+  .tb button.tb-card {
+    padding: 15px;
+  }
+  .tb nav {
+    gap: 5px;
+  }
+  .tb nav button {
+    padding-inline: 9px;
+  }
+  .tb h1 {
+    font-size: 21px;
+  }
+}

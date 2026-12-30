@@ -417,6 +417,7 @@ export default function SupplyOS(){
       {([['today','امروز',Target],['tasks','پیگیری‌ها',ClipboardCheck],['hotels','هتل‌ها',Building2]] as const).map(([id,label,Icon])=><button type="button" key={id} className={view===id?'active':''} onClick={()=>setView(id)}><Icon size={18}/>{label}{id==='tasks'&&deskOpen.length>0&&<small>{fa(deskOpen.length)}</small>}</button>)}
     </div>
     <div className="sco-focused-nav-tools">
+      <a href="/tasks">کارهای من</a>
       <select aria-label="ابزارهای مدیریتی" value={['team','data','report','market','commercial'].includes(view)?view:''} onChange={e=>e.target.value&&setView(e.target.value as View)}>
         <option value="" disabled>گزارش و تنظیمات</option>
         {isManager&&<><option value="team">عملکرد تیم</option><option value="market">پایش نرخ رقبا و API Out</option><option value="commercial">تخفیف و کمپین</option><option value="report">گزارش مدیر</option><option value="data">آپلود و به‌روزرسانی داده</option></>}
