@@ -57,63 +57,138 @@ function Login() {
       <ListChecks size={38} />
       <h1>ورود به کارهای ایران‌هتل</h1>
       <p>با ایمیلی وارد شوید که برای شما دسترسی دارد.</p>
+      <button
+        type="button"
+        className="primary"
+        onClick={async () => {
+          const { error } = await db!.auth.signInWithOAuth({
+            provider: "google",
+            options: { redirectTo: location.origin + "/tasks" },
+          });
+          if (error) message("ورود گوگل انجام نشد. از ایمیل استفاده کنید.");
+        }}
+      >
+        ورود با گوگل
+      </button>
+      <details>
+        <summary>ورود با ایمیل</summary>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            const f = new FormData(e.currentTarget),
+              email = String(f.get("email")).trim(),
+              password = String(f.get("password"));
+            const { error } = password
+              ? await db!.auth.signInWithPassword({ email, password })
+              : await db!.auth.signInWithOtp({
+                  email,
+                  options: { emailRedirectTo: location.origin + "/tasks" },
+                });
+            message(
+              error
+                ? "ورود انجام نشد. ایمیل و رمز را بررسی کنید و دوباره تلاش کنید."
+                : "لینک ورود را در ایمیل خود باز کنید و به صفحهٔ کارها برگردید.",
+            );
+            setBusy(false);
+          }}
+        >
+          <label>
+            ایمیل
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              dir="ltr"
+              required
+            />
+          </label>
+          <label>
+            رمز عبور (برای دریافت لینک، خالی بگذارید)
+            <input
+              type="password"
+              autoComplete="current-password"
+              dir="ltr"
+              name="password"
+            />
+          </label>
+          <button className="primary" disabled={busy}>
+            ورود یا دریافت لینک
+          </button>
+        </form>
+      </details>{" "}
+      <p role="status">{msg}</p>
+    </section>
+  );
+}
+function SimpleList({
+  tasks,
+  busy,
+  error,
+  add,
+}: {
+  tasks: Task[];
+  busy: boolean;
+  error: string;
+  add: (title: string) => Promise<boolean>;
+}) {
+  const [title, write] = useState("");
+  const [notice, announce] = useState("");
+  return (
+    <section className="todo">
+      <h1>وضعیت کارها</h1>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          setBusy(true);
-          const f = new FormData(e.currentTarget),
-            email = String(f.get("email")).trim(),
-            password = String(f.get("password"));
-          const { error } = password
-            ? await db!.auth.signInWithPassword({ email, password })
-            : await db!.auth.signInWithOtp({
-                email,
-                options: { emailRedirectTo: location.origin + "/tasks" },
-              });
-          message(
-            error
-              ? "ورود انجام نشد. ایمیل و رمز را بررسی کنید و دوباره تلاش کنید."
-              : "لینک ورود را در ایمیل خود باز کنید و به صفحهٔ کارها برگردید.",
-          );
-          setBusy(false);
+          if (!title.trim() || busy) return;
+          announce("");
+          if (await add(title.trim())) {
+            write("");
+            announce("کار ثبت شد.");
+          }
         }}
       >
-        <label>
-          ایمیل
-          <input
-            type="email"
-            name="email"
-            autoComplete="email"
-            dir="ltr"
-            required
-          />
-        </label>
-        <label>
-          رمز عبور (برای دریافت لینک، خالی بگذارید)
-          <input
-            type="password"
-            autoComplete="current-password"
-            dir="ltr"
-            name="password"
-          />
-        </label>
-        <button className="primary" disabled={busy}>
-          ورود یا دریافت لینک
-        </button>
-        <button
-          type="button"
-          onClick={async () => {
-            const { error } = await db!.auth.signInWithOAuth({
-              provider: "google",
-              options: { redirectTo: location.origin + "/tasks" },
-            });
-            if (error) message("ورود گوگل انجام نشد. از ایمیل استفاده کنید.");
+        <input
+          aria-label="کار جدید"
+          placeholder="چه کاری انجام شود؟"
+          maxLength={200}
+          required
+          disabled={busy}
+          value={title}
+          onChange={(e) => {
+            write(e.target.value);
+            announce("");
           }}
-        >
-          ورود با گوگل
+        />
+        <button className="primary" disabled={!title.trim() || busy}>
+          {busy ? "…" : "ثبت"}
         </button>
-        <p role="status">{msg}</p>
       </form>
+      {error ? <p role="alert">{error}</p> : <div role="status">{notice}</div>}
+      {!tasks.length && !error && <p>هنوز کاری ثبت نشده است.</p>}
+      <ul>
+        {tasks.map((t) => (
+          <li key={t.id}>
+            <div>
+              <strong>{t.title}</strong>
+              <b data-state={t.status}>{labels[t.status]}</b>
+            </div>
+            <p>{t.note || "هنوز گزارشی ثبت نشده است."}</p>
+            <small>
+              {t.urgent && "فوری · "}
+              {t.due && "مهلت " + date(t.due) + " · "}
+              <time dateTime={t.updated}>
+                {date(t.updated)}، ساعت{" "}
+                {new Date(t.updated).toLocaleTimeString("fa-IR", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  timeZone: "Asia/Tehran",
+                })}
+              </time>
+            </small>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -154,12 +229,15 @@ export default function Page() {
     fail("");
     if (!uid) return;
     void refresh();
-    const timer = setInterval(() => {
+    const onVisible = () => {
       if (!document.hidden && !dialog.current?.open) void refresh();
-    }, 30000);
+    };
+    const timer = setInterval(onVisible, 30000);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       seq.current++;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [uid]);
   function open(m: typeof mode) {
@@ -186,12 +264,13 @@ export default function Page() {
           ? "گزارش تازه‌ای ثبت شده. فرم را ببندید و فهرست را تازه کنید."
           : "ذخیره نشد. ورودی‌ها و اتصال را بررسی کنید و دوباره تلاش کنید.",
       );
-      return;
+      return false;
     }
     dialog.current?.close();
     choose("");
     search("");
     await refresh();
+    return true;
   }
   const all = board?.items || [],
     done = all.filter((t) => t.status === "done").length;
@@ -241,6 +320,13 @@ export default function Page() {
             {error || "در حال دریافت کارها…"}
             {error && <button onClick={refresh}>تلاش دوباره</button>}
           </p>
+        ) : board.viewer ? (
+          <SimpleList
+            tasks={tasks}
+            busy={busy}
+            error={error}
+            add={(title) => save("add", { title })}
+          />
         ) : (
           <>
             <section className="tb-summary">

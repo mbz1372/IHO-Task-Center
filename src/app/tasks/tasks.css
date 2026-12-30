@@ -281,3 +281,60 @@
     font-size: 21px;
   }
 }
+.tb-login > button.primary {
+  width: 100%;
+  margin: 20px auto 10px;
+}
+.tb-login summary {
+  cursor: pointer;
+  padding: 10px;
+}
+.tb .todo {
+  max-width: 620px;
+  margin: 12px auto;
+}
+.tb .todo form {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+.tb .todo form input {
+  flex: 1;
+}
+.tb .todo button:disabled {
+  opacity: 0.65;
+}
+.todo ul {
+  padding: 0;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: var(--shadow-surface);
+  margin: 14px 0;
+}
+.todo li {
+  padding: 18px 15px;
+}
+.todo li + li {
+  border-top: var(--line);
+}
+.todo li > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 17px;
+}
+.todo li b {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tb .todo li p {
+  margin: 6px 0;
+}
+.todo small {
+  color: var(--color-muted-foreground);
+}
+.todo [role="status"] {
+  color: var(--color-success);
+}
