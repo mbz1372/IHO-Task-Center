@@ -132,3 +132,28 @@
 .simple-todo [role="alert"] {
   color: #ae2930;
 }
+.simple-todo article,
+.simple-todo form.credentials {
+  max-width: 410px;
+  margin: 5vh auto;
+}
+.simple-todo article form.credentials {
+  margin: 14px 0;
+  padding: 0;
+  border: 0;
+}
+.simple-todo .credentials label {
+  display: grid;
+  grid-template-columns: 100%;
+  text-align: right;
+}
+.simple-todo .credentials button {
+  margin: 0;
+  justify-content: center;
+}
+.simple-todo header {
+  flex-wrap: wrap;
+}
+.simple-todo header strong {
+  margin-inline-end: auto;
+}

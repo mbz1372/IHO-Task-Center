@@ -19,6 +19,9 @@ const stamp = new Intl.DateTimeFormat("fa-IR", {
   timeZone: "Asia/Tehran",
 });
 export default function Todo() {
+  const [setup, configure] = useState(false),
+    [email, address] = useState(""),
+    [notice, tell] = useState("");
   const [user, identify] = useState<string | null>(),
     [board, set] = useState<Board>(),
     [draft, edit] = useState<Partial<Item>>(),
@@ -29,14 +32,21 @@ export default function Todo() {
     sending = useRef(false);
   useEffect(() => {
     document.title = "گزارش کارها";
+    const pending = Number(sessionStorage.getItem("todo-login"));
+    configure(Date.now() - pending < 600000 || location.hash === "#password");
     sessionStorage.removeItem("todo-login");
     if (!db) {
       fail("اتصال به سامانه برقرار نشد.");
       return;
     }
-    const { data } = db.auth.onAuthStateChange((_, s) =>
-      identify(s?.user.id || null),
-    );
+    const { data } = db.auth.onAuthStateChange((event, s) => {
+      address(s?.user.email || "");
+      identify(s?.user.id || null);
+      if (event === "SIGNED_OUT") {
+        configure(false);
+        tell("");
+      }
+    });
     return () => data.subscription.unsubscribe();
   }, []);
   async function sync(change?: Partial<Item>) {
@@ -151,11 +161,21 @@ export default function Todo() {
           <strong>
             <CheckCircle2 size={21} /> گزارش کارها
           </strong>
+          {user && board && !draft && !setup && (
+            <button
+              onClick={() => {
+                configure(true);
+                tell("");
+              }}
+            >
+              تنظیم رمز
+            </button>
+          )}
           {user && (
             <button
               disabled={busy}
               aria-label="خروج"
-              onClick={() => db!.auth.signOut()}
+              onClick={() => db!.auth.signOut({ scope: "local" })}
             >
               <LogOut size={18} />
             </button>
@@ -164,10 +184,54 @@ export default function Todo() {
         {!draft && error && <p role="alert">{error}</p>}
         {user === null ? (
           <article>
-            <h1>گزارش کارها</h1>
-            <p>برای دیدن فهرست، با حساب گوگل وارد شوید.</p>
+            <h1>ورود به پنل</h1>
+            <form
+              className="credentials"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                lock(true);
+                fail("");
+                configure(false);
+                const { error } = await db!.auth.signInWithPassword({
+                  email: String(f.get("email")).trim(),
+                  password: String(f.get("password")),
+                });
+                lock(false);
+                if (error)
+                  fail(
+                    error.status === 429
+                      ? "کمی صبر کنید و دوباره وارد شوید."
+                      : "ورود انجام نشد. ایمیل و رمز را بررسی کنید یا با گوگل رمز بسازید.",
+                  );
+              }}
+            >
+              <label>
+                ایمیل
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="username"
+                  required
+                  dir="ltr"
+                />
+              </label>
+              <label>
+                رمز عبور
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  dir="ltr"
+                />
+              </label>
+              <button className="blue" disabled={busy}>
+                {busy ? "در حال ورود…" : "ورود"}
+              </button>
+            </form>
             <button
-              className="blue"
+              disabled={busy}
               onClick={async () => {
                 sessionStorage.setItem("todo-login", String(Date.now()));
                 const { error } = await db!.auth.signInWithOAuth({
@@ -180,13 +244,88 @@ export default function Todo() {
                 if (error) fail("ورود انجام نشد. دوباره تلاش کنید.");
               }}
             >
-              ورود با گوگل
+              ساخت یا بازیابی رمز با گوگل
             </button>
           </article>
         ) : !board ? (
           !error && <p>در حال دریافت کارها…</p>
+        ) : setup ? (
+          <form
+            className="credentials"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget),
+                password = String(f.get("password"));
+              if (password.trim().toLowerCase() === email.toLowerCase()) {
+                tell("رمز باید با ایمیل متفاوت باشد.");
+                return;
+              }
+              if (password !== f.get("confirm")) {
+                tell("دو رمز یکسان نیستند.");
+                return;
+              }
+              lock(true);
+              const { error } = await db!.auth.updateUser({ password });
+              lock(false);
+              if (error) {
+                tell(
+                  "رمز ذخیره نشد. یک رمز تازه انتخاب کنید یا دوباره با گوگل وارد شوید.",
+                );
+                return;
+              }
+              configure(false);
+              tell("رمز ذخیره شد. از این پس با ایمیل و رمز وارد شوید.");
+            }}
+          >
+            <h1>تنظیم رمز عبور</h1>
+            <input
+              type="email"
+              readOnly
+              value={email}
+              dir="ltr"
+              autoComplete="username"
+              aria-label="ایمیل"
+            />
+            <label>
+              رمز جدید (حداقل ۱۲ نویسه)
+              <input
+                name="password"
+                dir="ltr"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={12}
+              />
+            </label>
+            <label>
+              تکرار رمز
+              <input
+                name="confirm"
+                dir="ltr"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={12}
+              />
+            </label>
+            {notice && <p role="alert">{notice}</p>}
+            <button className="blue" disabled={busy}>
+              ذخیره رمز
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                configure(false);
+                tell("");
+              }}
+            >
+              بازگشت به کارها
+            </button>
+          </form>
         ) : (
           <>
+            {notice && <p role="status">{notice}</p>}
             {board.writer && !draft && (
               <div className="actions">
                 <button className="blue" onClick={() => edit({})}>
