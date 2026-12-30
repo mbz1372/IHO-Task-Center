@@ -28,10 +28,21 @@ export default function Todo() {
     [busy, lock] = useState(false),
     [error, fail] = useState(""),
     [copied, copy] = useState(false);
+  const [privateMode, privateLogin] = useState(false);
   const version = useRef(0),
     sending = useRef(false);
   useEffect(() => {
     document.title = "گزارش کارها";
+    const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
+    if (invite && /^[a-f0-9]{64}$/.test(invite)) {
+      sessionStorage.setItem("todo-invite", invite);
+      history.replaceState(null, "", location.pathname);
+    }
+    if (sessionStorage.getItem("todo-invite")) {
+      privateLogin(true);
+      identify(sessionStorage.getItem("todo-ticket") ? "private" : null);
+      return;
+    }
     const pending = Number(sessionStorage.getItem("todo-login"));
     configure(Date.now() - pending < 600000 || location.hash === "#password");
     sessionStorage.removeItem("todo-login");
@@ -56,15 +67,26 @@ export default function Todo() {
       sending.current = true;
       lock(true);
     }
-    const { data, error } = await db!.rpc("simple_todo", {
-      change: change || null,
-    });
+    const { data, error } = privateMode
+      ? await db!.rpc("todo_session", {
+          ticket: sessionStorage.getItem("todo-ticket"),
+          change: change || null,
+        })
+      : await db!.rpc("simple_todo", {
+          change: change || null,
+        });
     if (change) {
       sending.current = false;
       lock(false);
     }
     if (n !== version.current) return;
     if (error) {
+      if (privateMode && error.code === "42501") {
+        sessionStorage.removeItem("todo-ticket");
+        identify(null);
+        tell("زمان ورود تمام شد. دوباره وارد شوید.");
+        return;
+      }
       if (error.code === "42501") {
         set(undefined);
         fail("این حساب دسترسی ندارد. خارج شوید و با حساب مجاز وارد شوید.");
@@ -161,7 +183,7 @@ export default function Todo() {
           <strong>
             <CheckCircle2 size={21} /> گزارش کارها
           </strong>
-          {user && board && !draft && !setup && (
+          {!privateMode && user && board && !draft && !setup && (
             <button
               onClick={() => {
                 configure(true);
@@ -175,7 +197,16 @@ export default function Todo() {
             <button
               disabled={busy}
               aria-label="خروج"
-              onClick={() => db!.auth.signOut({ scope: "local" })}
+              onClick={async () => {
+                if (!privateMode) {
+                  await db!.auth.signOut({ scope: "local" });
+                  return;
+                }
+                const ticket = sessionStorage.getItem("todo-ticket");
+                sessionStorage.removeItem("todo-ticket");
+                identify(null);
+                await db!.rpc("todo_session", { ticket, signout: true });
+              }}
             >
               <LogOut size={18} />
             </button>
@@ -184,7 +215,8 @@ export default function Todo() {
         {!draft && error && <p role="alert">{error}</p>}
         {user === null ? (
           <article>
-            <h1>ورود به پنل</h1>
+            <h1>{privateMode ? "ورود خصوصی به کارها" : "ورود به پنل"}</h1>
+            {notice && <p>{notice}</p>}
             <form
               className="credentials"
               onSubmit={async (e) => {
@@ -193,6 +225,22 @@ export default function Todo() {
                 lock(true);
                 fail("");
                 configure(false);
+                if (privateMode) {
+                  const { data, error } = await db!.rpc("todo_login", {
+                    invite: sessionStorage.getItem("todo-invite"),
+                    username: String(f.get("email")).trim(),
+                    passphrase: String(f.get("password")),
+                  });
+                  lock(false);
+                  if (error || !data) {
+                    fail("لینک خصوصی، ایمیل و رمز را بررسی کنید.");
+                    return;
+                  }
+                  sessionStorage.setItem("todo-ticket", data);
+                  tell("");
+                  identify("private");
+                  return;
+                }
                 const { error } = await db!.auth.signInWithPassword({
                   email: String(f.get("email")).trim(),
                   password: String(f.get("password")),
@@ -230,22 +278,24 @@ export default function Todo() {
                 {busy ? "در حال ورود…" : "ورود"}
               </button>
             </form>
-            <button
-              disabled={busy}
-              onClick={async () => {
-                sessionStorage.setItem("todo-login", String(Date.now()));
-                const { error } = await db!.auth.signInWithOAuth({
-                  provider: "google",
-                  options: {
-                    redirectTo: location.origin + "/todo",
-                    queryParams: { prompt: "select_account" },
-                  },
-                });
-                if (error) fail("ورود انجام نشد. دوباره تلاش کنید.");
-              }}
-            >
-              ساخت یا بازیابی رمز با گوگل
-            </button>
+            {!privateMode && (
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  sessionStorage.setItem("todo-login", String(Date.now()));
+                  const { error } = await db!.auth.signInWithOAuth({
+                    provider: "google",
+                    options: {
+                      redirectTo: location.origin + "/todo",
+                      queryParams: { prompt: "select_account" },
+                    },
+                  });
+                  if (error) fail("ورود انجام نشد. دوباره تلاش کنید.");
+                }}
+              >
+                ساخت یا بازیابی رمز با گوگل
+              </button>
+            )}
           </article>
         ) : !board ? (
           !error && <p>در حال دریافت کارها…</p>
