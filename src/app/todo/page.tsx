@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Circle, LogOut, Plus, Pencil, Copy } from "lucide-react";
+import { CheckCircle2, Circle, LogOut, Plus, Pencil } from "lucide-react";
 import { supabase as db } from "@/lib/supabase";
 import "./todo.css";
+import ReaderAccess from "./ReaderAccess";
 type Item = {
   id: string;
   title: string;
@@ -27,12 +28,17 @@ export default function Todo() {
     [draft, edit] = useState<Partial<Item>>(),
     [busy, lock] = useState(false),
     [error, fail] = useState(""),
-    [copied, copy] = useState(false);
+    [reader, readOnly] = useState(false);
   const [privateMode, privateLogin] = useState(false);
   const version = useRef(0),
     sending = useRef(false);
   useEffect(() => {
     document.title = "گزارش کارها";
+    if (new URLSearchParams(location.search).get("view") === "report") {
+      readOnly(true);
+      identify(sessionStorage.getItem("reader-ticket") ? "reader" : null);
+      return;
+    }
     const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
     if (invite && /^[a-f0-9]{64}$/.test(invite)) {
       sessionStorage.setItem("todo-invite", invite);
@@ -67,22 +73,26 @@ export default function Todo() {
       sending.current = true;
       lock(true);
     }
-    const { data, error } = privateMode
-      ? await db!.rpc("todo_session", {
-          ticket: sessionStorage.getItem("todo-ticket"),
-          change: change || null,
+    const { data, error } = reader
+      ? await db!.rpc("todo_reader_session", {
+          ticket: sessionStorage.getItem("reader-ticket"),
         })
-      : await db!.rpc("simple_todo", {
-          change: change || null,
-        });
+      : privateMode
+        ? await db!.rpc("todo_session", {
+            ticket: sessionStorage.getItem("todo-ticket"),
+            change: change || null,
+          })
+        : await db!.rpc("simple_todo", {
+            change: change || null,
+          });
     if (change) {
       sending.current = false;
       lock(false);
     }
     if (n !== version.current) return;
     if (error) {
-      if (privateMode && error.code === "42501") {
-        sessionStorage.removeItem("todo-ticket");
+      if ((reader || privateMode) && error.code === "42501") {
+        sessionStorage.removeItem(reader ? "reader-ticket" : "todo-ticket");
         identify(null);
         tell("زمان ورود تمام شد. دوباره وارد شوید.");
         return;
@@ -183,7 +193,7 @@ export default function Todo() {
           <strong>
             <CheckCircle2 size={21} /> گزارش کارها
           </strong>
-          {!privateMode && user && board && !draft && !setup && (
+          {!reader && !privateMode && user && board && !draft && !setup && (
             <button
               onClick={() => {
                 configure(true);
@@ -198,6 +208,16 @@ export default function Todo() {
               disabled={busy}
               aria-label="خروج"
               onClick={async () => {
+                if (reader) {
+                  const ticket = sessionStorage.getItem("reader-ticket");
+                  sessionStorage.removeItem("reader-ticket");
+                  identify(null);
+                  await db!.rpc("todo_reader_session", {
+                    ticket,
+                    signout: true,
+                  });
+                  return;
+                }
                 if (!privateMode) {
                   await db!.auth.signOut({ scope: "local" });
                   return;
@@ -215,7 +235,13 @@ export default function Todo() {
         {!draft && error && <p role="alert">{error}</p>}
         {user === null ? (
           <article>
-            <h1>{privateMode ? "ورود خصوصی به کارها" : "ورود به پنل"}</h1>
+            <h1>
+              {reader
+                ? "مشاهدهٔ گزارش"
+                : privateMode
+                  ? "ورود خصوصی به کارها"
+                  : "ورود به پنل"}
+            </h1>
             {notice && <p>{notice}</p>}
             <form
               className="credentials"
@@ -225,6 +251,21 @@ export default function Todo() {
                 lock(true);
                 fail("");
                 configure(false);
+                if (reader) {
+                  const { data, error } = await db!.rpc("todo_reader_login", {
+                    username: String(f.get("email")).trim(),
+                    passphrase: String(f.get("password")),
+                  });
+                  lock(false);
+                  if (error || !data) {
+                    fail("ورود انجام نشد. ایمیل و رمز مشاهده را بررسی کنید.");
+                    return;
+                  }
+                  sessionStorage.setItem("reader-ticket", data);
+                  tell("");
+                  identify("reader");
+                  return;
+                }
                 if (privateMode) {
                   const { data, error } = await db!.rpc("todo_login", {
                     invite: sessionStorage.getItem("todo-invite"),
@@ -278,7 +319,7 @@ export default function Todo() {
                 {busy ? "در حال ورود…" : "ورود"}
               </button>
             </form>
-            {!privateMode && (
+            {!reader && !privateMode && (
               <button
                 disabled={busy}
                 onClick={async () => {
@@ -382,22 +423,7 @@ export default function Todo() {
                   <Plus size={18} />
                   کار جدید
                 </button>
-                <button
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(
-                        location.origin + "/todo",
-                      );
-                      copy(true);
-                      setTimeout(() => copy(false), 2400);
-                    } catch {
-                      window.prompt("لینک گزارش", location.origin + "/todo");
-                    }
-                  }}
-                >
-                  <Copy size={16} />
-                  {copied ? "کپی شد" : "کپی لینک"}
-                </button>
+                <ReaderAccess privateMode={privateMode} />
               </div>
             )}
             {draft && !draft.id && form(draft)}
@@ -414,26 +440,48 @@ export default function Todo() {
                   ) : (
                     <>
                       <div className="row">
-                        <strong className={t.done ? "finished" : ""}>
-                          {t.done ? (
-                            <CheckCircle2 size={17} />
-                          ) : (
-                            <Circle size={16} />
-                          )}
-                          {t.done ? "انجام شد" : "در حال انجام"}
-                        </strong>
+                        {board.writer && !draft ? (
+                          <button
+                            className={t.done ? "tick finished" : "tick"}
+                            role="checkbox"
+                            aria-checked={t.done}
+                            aria-label={"انجام کار " + t.title}
+                            disabled={busy}
+                            onClick={() => void sync({ ...t, done: !t.done })}
+                          >
+                            {t.done ? (
+                              <CheckCircle2 size={19} />
+                            ) : (
+                              <Circle size={19} />
+                            )}
+                            {t.done ? "انجام شد" : "در حال انجام"}
+                          </button>
+                        ) : (
+                          <strong className={t.done ? "finished" : ""}>
+                            {t.done ? (
+                              <CheckCircle2 size={17} />
+                            ) : (
+                              <Circle size={16} />
+                            )}
+                            {t.done ? "انجام شد" : "در حال انجام"}
+                          </strong>
+                        )}
                         <time dateTime={t.updated}>
                           {stamp.format(new Date(t.updated))}
                         </time>
                       </div>
-                      <h2>{t.title}</h2>
+                      <div className="todo-title">
+                        <h2>{t.title}</h2>
+                        {board.writer && !draft && (
+                          <button
+                            aria-label={"ویرایش " + t.title}
+                            onClick={() => edit(t)}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                        )}
+                      </div>
                       {t.note && <p>{t.note}</p>}
-                      {board.writer && !draft && (
-                        <button onClick={() => edit(t)}>
-                          <Pencil size={15} />
-                          ویرایش
-                        </button>
-                      )}
                     </>
                   )}
                 </li>

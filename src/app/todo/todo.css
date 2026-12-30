@@ -157,3 +157,77 @@
 .simple-todo header strong {
   margin-inline-end: auto;
 }
+.simple-todo dialog {
+  margin: auto;
+  max-height: 90dvh;
+  width: min(92vw, 400px);
+  background: white;
+  color: #152842;
+  border: 0;
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 12px 50px #19314d26;
+}
+.simple-todo dialog::backdrop {
+  background: #12294666;
+}
+.simple-todo dialog h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.simple-todo dialog strong,
+.simple-todo dialog code {
+  display: block;
+  text-align: left;
+  background: #f2f6fc;
+  padding: 9px;
+  border-radius: 8px;
+  margin: 12px 0;
+  user-select: all;
+}
+.simple-todo dialog code {
+  font-family: monospace;
+}
+.simple-todo dialog .blue {
+  width: 100%;
+  justify-content: center;
+}
+.simple-todo dialog summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: #415574;
+}
+.simple-todo .actions {
+  flex-wrap: wrap;
+}
+.simple-todo li {
+  position: relative;
+}
+.simple-todo li > button {
+  margin-inline-start: auto;
+  font-size: 13px;
+  padding: 4px 8px;
+}
+.simple-todo li > p {
+  line-height: 1.9;
+}
+.simple-todo .todo-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.simple-todo .todo-title h2 {
+  margin: 0;
+}
+.simple-todo .todo-title button {
+  margin: 0;
+  color: #526787;
+}
+.simple-todo .row .tick {
+  padding: 0;
+  font-size: 13px;
+}
+.simple-todo .row .tick.finished {
+  color: #047459;
+}

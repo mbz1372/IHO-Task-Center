@@ -17,7 +17,7 @@ with sync_playwright() as p:
  page.get_by_text('کار جدید').click()
  page.get_by_label('عنوان کار').fill('گزارش فروش')
  page.get_by_text('ذخیره').click()
- page.get_by_text('ویرایش').click()
+ page.get_by_role('button',name='ویرایش گزارش فروش').click()
  page.get_by_label('آخرین خبر').fill('ارسال شد')
  page.locator('input[type=checkbox]').check()
  page.get_by_text('ذخیره').click()
